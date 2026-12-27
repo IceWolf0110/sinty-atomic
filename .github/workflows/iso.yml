@@ -1,0 +1,69 @@
+
+name: Build ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Image tag to install"
+        required: true
+        default: "latest"
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build-iso:
+    name: Generate sinty-atomic ISO
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Docker
+        run: |
+          sudo docker version
+          sudo docker info
+
+      - name: Log in to GitHub Container Registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | sudo docker login ghcr.io \
+            --username "${{ github.actor }}" \
+            --password-stdin
+
+      - name: Install BlueBuild CLI
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/blue-build/cli/main/install.sh \
+            | sudo bash
+          bluebuild --version
+
+      - name: Generate ISO
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+
+          sudo bluebuild generate-iso \
+            --iso-name sinty-atomic.iso \
+            image "ghcr.io/icewolf0110/sinty-atomic:${IMAGE_TAG}"
+
+      - name: Generate SHA256 checksum
+        run: |
+          sha256sum sinty-atomic.iso > sinty-atomic.iso.sha256
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sinty-atomic-iso
+          path: |
+            sinty-atomic.iso
+            sinty-atomic.iso.sha256
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
