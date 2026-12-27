@@ -1,45 +1,112 @@
+
 ---
 # yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
-# image will be published to ghcr.io/<user>/<name>
-name: sinty-atomic
-# description will be included in the image's metadata
+name: ublue-os
 description: This is my personal OS image.
 
-# the base image to build on top of (FROM) and the version tag to use
-base-image: ghcr.io/ublue-os/silverblue-main
-image-version: latest # You can pin to a specific version of Fedora as well
+base-image: ghcr.io/blue-build/base-images/fedora-base-nvidia-open
+image-version: "latest"
 
-# module configuration, executed in order
-# you can include multiple instances of the same module
 modules:
   - type: files
     files:
       - source: system
-        destination: / # copies files/system/* (* means everything inside it) into your image's root folder /
+        destination: /
 
+  # System packages
   - type: dnf
     repos:
-      copr:
-        - atim/starship
+      files:
+        - https://singularityos-lab.github.io/packaging/singularity-fedora.repo
+      nonfree: rpmfusion
     install:
+      allow-erasing: true
+      install-weak-deps: false
       packages:
-        - micro
-        - starship
-    remove:
-      packages:
-        # example: removing firefox (in favor of the flatpak)
-        # "firefox" is the main package, "firefox-langpacks" is a dependency
-        - firefox
-        - firefox-langpacks # also remove firefox dependency (not required for all packages, this is a special case)
+        # Sinty Desktop and applications
+        - singularity-desktop
 
+        # Multimedia
+        - ffmpeg
+        - fastfetch
+
+        # Audio
+        - pipewire-pulseaudio
+        - pipewire-jack-audio-connection-kit
+
+        # Network
+        - network-manager-applet
+        - NetworkManager-wifi
+
+        # Input method
+        - fcitx5
+        - fcitx5-unikey
+        - fcitx5-configtool
+        - fcitx5-gtk
+        - fcitx5-qt
+        - fcitx5-autostart
+
+        # Power management
+        - power-profiles-daemon
+
+        # Applications
+        - firefox
+        - flatpak
+        - xdg-terminal-exec
+
+        # Archive utilities
+        - unzip
+        - tar
+        - unrar
+        - 7zip
+
+        # Node.js
+        - nodejs26
+        - nodejs26-full-i18n
+
+        # OpenSSL
+        - openssl
+        - openssl3-libs
+
+  # User-scoped Flatpak applications
   - type: default-flatpaks
     configurations:
-      - notify: true # Send notification after install/uninstall is finished (true/false)
-        scope: system
-        # If no repo information is specified, Flathub will be used by default
-        install: # system flatpaks we want all users to have and not remove
-          - org.mozilla.firefox
-          - org.gnome.Loupe
-      - scope: user # Also add Flathub user repo, but no user packages
+      # Flathub
+      - scope: user
+        install:
+          # Development
+          - dev.zed.Zed
+          - com.usebruno.Bruno
 
-  - type: signing # this sets up the proper policy & signing files for signed images to work fully
+          # Communication
+          - org.telegram.desktop
+          - com.discordapp.Discord
+          - app.fluxer.Fluxer
+
+          # Multimedia
+          - com.stremio.Stremio
+
+          # VPN
+          - com.protonvpn.www
+
+          # Download managers
+          - io.github.giantpinkrobots.varia
+
+          # MangoHud
+          - org.freedesktop.Platform.VulkanLayer.MangoHud//26.08
+          - org.freedesktop.Platform.VulkanLayer.MangoHud//25.08
+
+          # Gamescope
+          - org.freedesktop.Platform.VulkanLayer.gamescope//26.08
+          - org.freedesktop.Platform.VulkanLayer.gamescope//25.08
+
+      # TablePro
+      - scope: user
+        repo:
+          url: https://flatpak.tablepro.app/repo/tablepro.flatpakrepo
+          name: tablepro
+          title: TablePro
+        install:
+          - app.tablepro.TablePro
+
+  - type: signing
